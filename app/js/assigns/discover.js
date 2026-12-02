@@ -3,7 +3,7 @@
 // Nothing is hardcoded about key names beyond the loose patterns below, so the editor keeps
 // working if a name differs; whatever it cannot map is still listed and editable as a raw value.
 
-import { SLOT_COUNT } from './schema.js';
+import { SLOT_COUNT, DEFAULT_SOURCES } from './schema.js';
 
 const KEY_RE = /^assign_?(\d+)_?(.*)$/i;
 
@@ -17,11 +17,11 @@ const FIELD_RULES = [
   ['max', /^(target_?)?max(imum)?$/i],
   ['actLo', /^act(ive)?_?(range_?)?(lo|low)$/i],
   ['actHi', /^act(ive)?_?(range_?)?(hi|high)$/i],
-  ['intTrigger', /^int(ernal)?_?(pedal_?)?trig(ger)?$/i],
-  ['intTime', /^int(ernal)?_?(pedal_?)?time$/i],
-  ['intCurve', /^int(ernal)?_?(pedal_?)?curve$/i],
-  ['waveRate', /^wave_?(pedal_?)?rate$/i],
-  ['waveForm', /^wave_?(pedal_?)?(form|shape)$/i],
+  ['intTrigger', /^int(ernal)?_?(pedal_?|pdl_?)?trig(ger)?$/i],
+  ['intTime', /^int(ernal)?_?(pedal_?|pdl_?)?time$/i],
+  ['intCurve', /^int(ernal)?_?(pedal_?|pdl_?)?curve$/i],
+  ['waveRate', /^wave_?(pedal_?|pdl_?)?rate$/i],
+  ['waveForm', /^wave_?(pedal_?|pdl_?)?(form|shape)$/i],
 ];
 
 // A definitions table that is a plain list of names -> [{ val, name }]
@@ -42,7 +42,8 @@ const kindOf = (name) => {
   return 'button';
 };
 
-export function discoverAssigns(GT) {
+// names: optional { targets: [{ id, group, name }] } from the user's own local file (see integration.js)
+export function discoverAssigns(GT, names = null) {
   const addr = GT?.addr ?? {};
   const slots = Array.from({ length: SLOT_COUNT }, () => ({})); // suffix -> key
   for (const key of Object.keys(addr)) {
@@ -72,21 +73,36 @@ export function discoverAssigns(GT) {
   // Name/limit tables the original app ships, if we can recognise them.
   const defs = GT?.defs ?? {};
   const tables = Object.entries(defs).filter(([name]) => /assign|ctl|exp|source|target/i.test(name));
+  // Only tables that are explicitly about ASSIGN count: a loose "source" match once picked the
+  // unrelated QUICK_SETTING_WRITE_SOURCE list and labelled every assign "PREAMP B".
   const pick = (re, minLen = 0) => tables
     .filter(([name, v]) => re.test(name) && asList(v) && asList(v).length >= minLen)
     .sort((a, b) => asList(b[1]).length - asList(a[1]).length)[0];
-  const srcT = pick(/source|src/i);
-  const tgtT = pick(/target/i, 10);
+  const srcT = pick(/assign.*(source|src)|(source|src).*assign/i);
+  const tgtT = pick(/assign.*target|target.*assign/i, 10);
 
-  const sources = srcT ? asList(srcT[1]).map((e) => ({ id: e.val, label: e.name, kind: kindOf(e.name) })) : [];
-  const targets = tgtT ? asList(tgtT[1]).map((e) => {
-    const m = /^([^:]+):/.exec(e.name);
-    return { id: e.val, group: m ? m[1].trim() : 'Targets', label: e.name, type: 'range' }; // limits unknown
-  }) : [];
+  let sources = srcT ? asList(srcT[1]).map((e) => ({ id: e.val, label: e.name, kind: kindOf(e.name) })) : DEFAULT_SOURCES;
+  let targets = [];
+  let targetsFrom = null;
+  if (tgtT) {
+    targetsFrom = tgtT[0];
+    targets = asList(tgtT[1]).map((e) => {
+      const m = /^([^:]+):/.exec(e.name);
+      return { id: e.val, group: m ? m[1].trim() : 'Targets', label: e.name, type: 'range' }; // limits unknown
+    });
+  } else if (Array.isArray(names?.targets) && names.targets.length) {
+    targetsFrom = 'local names file';
+    // plain on/off targets have a known range; everything else stays unclamped
+    targets = names.targets.map((t) => ({
+      id: t.id, group: t.group, label: `${t.group} ${t.name}`,
+      ...(t.name === 'ON/OFF' || t.name === 'TUNER SW' ? { type: 'bool' } : { type: 'range' }),
+    }));
+  }
 
   return {
     found, slots, suffixOf, mapped, keyOf, allKeys, extras,
-    sourceTable: srcT?.[0] ?? null, targetTable: tgtT?.[0] ?? null,
+    sourceTable: srcT?.[0] ?? 'built-in (Parameter Guide order)', targetTable: targetsFrom,
+    allTableNames: Object.keys(defs),
     registryInput: { sources, targets },
     describeTables: () => tables.map(([name, v]) => ({
       name,

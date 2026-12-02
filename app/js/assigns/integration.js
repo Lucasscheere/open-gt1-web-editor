@@ -8,11 +8,20 @@ import { AssignModel } from './model.js';
 import { mountAssignPanel } from './panel.js';
 import { discoverAssigns } from './discover.js';
 
+// Optional, local-only file with the assign target names (app/data/ is git-ignored, so it never
+// leaves the machine). Without it targets are shown as raw numbers.
+async function loadNames() {
+  try {
+    const r = await fetch('data/assign-names.json', { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
 const text = (tag, cls, msg) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = msg; return n; };
 
 // api: { patch() -> Patch|null, defs() -> GT table, change(key, raw), toast(msg, isError) }
 export function initAssigns({ button, dialog, host, copyButton, closeButton, api }) {
-  let model = null, dispose = null, info = null, raf = 0;
+  let model = null, dispose = null, info = null, raf = 0, names = null;
 
   function diagnostics() {
     const p = api.patch();
@@ -25,6 +34,8 @@ export function initAssigns({ button, dialog, host, copyButton, closeButton, api
       unmappedSuffixes: info ? info.extras(0).map((e) => e.label) : [],
       sourceTable: info?.sourceTable ?? null,
       targetTable: info?.targetTable ?? null,
+      localNamesFile: !!names,
+      allTableNames: info?.allTableNames ?? [],
       tables: info?.describeTables() ?? [],
       currentValues: values,
     };
@@ -37,10 +48,11 @@ export function initAssigns({ button, dialog, host, copyButton, closeButton, api
     host.append(det);
   }
 
-  function open() {
+  async function open() {
     dispose?.(); dispose = null; model = null;
     host.replaceChildren();
-    info = discoverAssigns(api.defs());
+    names = await loadNames();
+    info = discoverAssigns(api.defs(), names);
     if (!info.found) {
       host.append(text('p', 'muted', 'No assign parameters were found in the current parameter table. ' +
         'In demo mode this is expected; with real data, use “Re-import Roland data” and try again.'));
@@ -73,7 +85,7 @@ export function initAssigns({ button, dialog, host, copyButton, closeButton, api
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
   }
 
-  button.addEventListener('click', open);
+  button.addEventListener('click', () => open().catch((e) => { console.error(e); api.toast(`Assigns: ${e.message}`, true); }));
   closeButton.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { dispose?.(); dispose = null; model = null; });
   copyButton.addEventListener('click', async () => {
