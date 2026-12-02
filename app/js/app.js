@@ -5,6 +5,7 @@ import { createVirtualDevice, scratchPresets } from './demo.js';
 import { GT, setDefs, Patch, chainOf, buildTsl, fromDisplay } from './model.js';
 import { blockById, blockByChain, typeList, typeName, subInfo, typeHint, subHint, paramDefs, dropdownFor, stepperFor, stepperSplit, labelOf, isEnabled, pretty } from './blocks.js';
 import { DEVICE, DEVICES, setDevice } from './device.js';
+import { initAssigns } from './assigns/integration.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -703,6 +704,7 @@ function onDeviceData(e) {
     state.patch = Patch.fromImage(image);
     const changed = Object.keys(state.patch.values).filter((k) => state.patch.values[k] !== before[k]);
     if (!changed.length) return;
+    assigns?.onKeysChanged(changed);
     // A pedal or assign sweeping a knob only moves that knob; anything that changes what is
     // shown (type, on/off, chain, name) redraws the editor, at most a few times a second.
     if (changed.some(isStructural)) scheduleRedraw();
@@ -780,6 +782,8 @@ function importTsl(file) {
 const nameFromParams = (p) => DEVICE.patch.nameKeys.map((k) => String.fromCharCode(p[k] || 32)).join('').trim();
 
 // ---------------------------------------------------------------- render all
+let assigns = null; // CTL/EXP assign editor (assigns/integration.js)
+
 function render() {
   $('#patchName').value = state.patch ? state.patch.name : '';
   $('#patchName').disabled = !state.patch;
@@ -787,6 +791,7 @@ function render() {
   renderChain();
   renderPanel();
   renderLibrary();
+  assigns?.onPatchChanged();
 }
 
 // ---------------------------------------------------------------- Roland data setup
@@ -989,6 +994,11 @@ async function main() {
   });
 
   $('#btnXfer').addEventListener('click', openTransferDialog);
+  assigns = initAssigns({
+    button: $('#btnAssigns'), dialog: $('#assignDlg'), host: $('#assignHost'),
+    copyButton: $('#assignCopyDiag'), closeButton: $('#assignClose'),
+    api: { patch: () => state.patch, defs: () => GT, change: (key, raw) => changeParam(key, raw), toast },
+  });
   $('#btnUndoXfer').addEventListener('click', undoTransfer);
   for (const id of ['#xferFrom', '#xferTo']) $(id).addEventListener('change', updateXferSummary);
   document.querySelectorAll('input[name=xferMode]').forEach((r) => r.addEventListener('change', updateXferSummary));

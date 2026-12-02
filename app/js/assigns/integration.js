@@ -1,0 +1,96 @@
+// Wires the assign editor into the app: a button + dialog, live over the editor's own
+// parameter access (state.patch + changeParam), following changes made on the unit.
+// app.js passes everything in `api`, so this file never touches app internals.
+
+import { createRegistry } from './registry.js';
+import { createParamAdapter } from './adapter.js';
+import { AssignModel } from './model.js';
+import { mountAssignPanel } from './panel.js';
+import { discoverAssigns } from './discover.js';
+
+const text = (tag, cls, msg) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = msg; return n; };
+
+// api: { patch() -> Patch|null, defs() -> GT table, change(key, raw), toast(msg, isError) }
+export function initAssigns({ button, dialog, host, copyButton, closeButton, api }) {
+  let model = null, dispose = null, info = null, raf = 0;
+
+  function diagnostics() {
+    const p = api.patch();
+    const values = {};
+    if (info) for (const key of info.allKeys) if (p && key in p.values) values[key] = p.values[key];
+    return {
+      found: !!info?.found,
+      mapping: Object.fromEntries(Object.entries(info?.suffixOf ?? {}).map(([f, sfx]) => [f, `assign<N>_${sfx}`])),
+      keysSlot1: info?.slots?.[0] ?? {},
+      unmappedSuffixes: info ? info.extras(0).map((e) => e.label) : [],
+      sourceTable: info?.sourceTable ?? null,
+      targetTable: info?.targetTable ?? null,
+      tables: info?.describeTables() ?? [],
+      currentValues: values,
+    };
+  }
+
+  function showDiagnostics() {
+    const det = document.createElement('details');
+    det.className = 'gt1-diag';
+    det.append(text('summary', '', 'Diagnostics'), text('pre', 'log', JSON.stringify(diagnostics(), null, 2)));
+    host.append(det);
+  }
+
+  function open() {
+    dispose?.(); dispose = null; model = null;
+    host.replaceChildren();
+    info = discoverAssigns(api.defs());
+    if (!info.found) {
+      host.append(text('p', 'muted', 'No assign parameters were found in the current parameter table. ' +
+        'In demo mode this is expected; with real data, use “Re-import Roland data” and try again.'));
+    } else if (!api.patch()) {
+      host.append(text('p', 'muted', 'Pick a patch first (or connect the GT-1).'));
+    } else {
+      const registry = createRegistry(info.registryInput);
+      const port = {
+        get: (key) => { const p = api.patch(); return p && key in p.values ? p.values[key] : undefined; },
+        set: (key, raw) => api.change(key, raw),
+      };
+      const adapter = createParamAdapter({
+        port,
+        addressOf: (i, field) => info.keyOf(i, field),
+        codecs: { enabled: { decode: (v) => !!v, encode: (v) => (v ? 1 : 0) } },
+      });
+      model = new AssignModel(adapter, registry, { live: true, onError: (e) => api.toast(e.message, true) });
+      model.load();
+      const panel = document.createElement('div');
+      host.append(panel);
+      dispose = mountAssignPanel(panel, model, registry, {
+        mapped: info.mapped,
+        extra: { list: (i) => info.extras(i), get: (k) => port.get(k), set: (k, v) => port.set(k, v) },
+      });
+      if (!info.mapped.has('target') || !info.mapped.has('source')) {
+        host.prepend(text('p', 'gt1-warning', 'Some assign fields could not be recognised by name; they appear under “Other parameters”. Use Copy diagnostics and send the result.'));
+      }
+    }
+    showDiagnostics();
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+  }
+
+  button.addEventListener('click', open);
+  closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { dispose?.(); dispose = null; model = null; });
+  copyButton.addEventListener('click', async () => {
+    const out = JSON.stringify(diagnostics(), null, 2);
+    try { await navigator.clipboard.writeText(out); api.toast('Diagnostics copied'); }
+    catch { api.toast('Could not copy; open “Diagnostics” and copy the text', true); }
+  });
+
+  const isOpen = () => dialog.hasAttribute('open') && model;
+  return {
+    // a different patch is on screen
+    onPatchChanged() { if (isOpen()) model.refresh(); },
+    // parameters changed by the unit itself (pedal, knob, assign movement)
+    onKeysChanged(keys) {
+      if (!isOpen() || !keys.some((k) => info.allKeys.has(k))) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => model?.refresh());
+    },
+  };
+}

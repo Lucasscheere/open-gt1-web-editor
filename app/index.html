@@ -6,6 +6,7 @@
   <title>Open GT-1 Web Editor</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d0d0f'/><circle cx='16' cy='16' r='9' fill='none' stroke='%233d7bff' stroke-width='3'/><path d='M16 16 L16 8' stroke='%23e6e7ea' stroke-width='3' stroke-linecap='round'/></svg>">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="js/assigns/assigns.css">
 </head>
 <body>
   <header class="topbar">
@@ -19,6 +20,7 @@
     <div class="actions">
       <button id="btnWrite" class="btn primary" disabled title="Store the current sound into a user memory on the GT-1">Write…</button>
       <button id="btnXfer" class="btn" disabled title="Copy a user memory to another, or swap two">Copy / Swap…</button>
+      <button id="btnAssigns" class="btn" title="View and edit the CTL / EXP assigns of the current sound (beta)">Assigns…</button>
       <button id="btnUndoXfer" class="btn" hidden>Undo</button>
       <button id="btnImport" class="btn" title="Open a .tsl liveset file">Import .tsl</button>
       <button id="btnExport" class="btn" title="Save the current patch as a .tsl file">Export .tsl</button>
@@ -80,6 +82,16 @@
         <button value="ok" class="btn primary">Write</button>
       </menu>
     </form>
+  </dialog>
+
+  <dialog id="assignDlg" class="dlg wide">
+    <h3>Assigns <small class="muted">beta</small></h3>
+    <p class="muted">Changes apply to the sound in the edit buffer, live. Use “Write…” to store them into a memory.</p>
+    <div id="assignHost"></div>
+    <menu>
+      <button type="button" class="btn" id="assignCopyDiag">Copy diagnostics</button>
+      <button type="button" class="btn primary" id="assignClose">Close</button>
+    </menu>
   </dialog>
 
   <dialog id="xferDlg" class="dlg">
