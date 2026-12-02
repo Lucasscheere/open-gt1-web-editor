@@ -24,10 +24,12 @@ No GT-1 at hand? **Try the demo first** on the setup screen runs the editor agai
 - Hover hints with the real pedal or amp each effect models ([list](docs/effects.md))
 - User memories U01–U99: load, and **Write** the current sound into one
 - Factory presets, `.tsl` import and export
+- CTL/EXP assign editor
+- Copy/move between memories
 - Follows changes made on the unit itself, including pedal and assign movements
 - Demo mode with a simulated GT-1 and random patches
 
-Not rebuilt yet: system settings, tuner, CTL/EXP assign editor, copy/move between memories.
+Not rebuilt yet: system settings, tuner
 Tested on a real GT-1 with Chrome on Windows. Firefox and Safari lack the Web MIDI support it needs.
 Also tested on Ubuntu 26.04.1 LTS (kernel 7.0.0-43) with Chrome 157.0.8103.78.
 The GT-1 is detected as a class-compliant USB MIDI device (ALSA), with no
