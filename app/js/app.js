@@ -997,6 +997,7 @@ async function main() {
   assigns = initAssigns({
     button: $('#btnAssigns'), dialog: $('#assignDlg'), host: $('#assignHost'),
     copyButton: $('#assignCopyDiag'), closeButton: $('#assignClose'),
+    namesButton: $('#assignNames'), namesInput: $('#assignNamesFile'),
     api: { patch: () => state.patch, defs: () => GT, change: (key, raw) => changeParam(key, raw), toast },
   });
   $('#btnUndoXfer').addEventListener('click', undoTransfer);

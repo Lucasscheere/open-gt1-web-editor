@@ -6,21 +6,30 @@ import { createRegistry } from './registry.js';
 import { createParamAdapter } from './adapter.js';
 import { AssignModel } from './model.js';
 import { mountAssignPanel } from './panel.js';
-import { discoverAssigns } from './discover.js';
+import { discoverAssigns, validateNames } from './discover.js';
 
-// Optional, local-only file with the assign target names (app/data/ is git-ignored, so it never
-// leaves the machine). Without it targets are shown as raw numbers.
+// Optional assign target names. They are Roland's wording, so they are never part of this repo
+// or of the published site: the user loads their own file once, and it stays in THIS browser
+// (localStorage). Locally, app/data/assign-names.json (git-ignored) is also picked up.
+// Without names, targets are shown as raw numbers.
+const NAMES_KEY = 'gt1-assign-names';
+
 async function loadNames() {
   try {
+    const saved = JSON.parse(localStorage.getItem(NAMES_KEY) ?? 'null');
+    if (validateNames(saved)) return saved;
+  } catch { /* fall through */ }
+  try {
     const r = await fetch('data/assign-names.json', { cache: 'no-store' });
-    return r.ok ? await r.json() : null;
+    const json = r.ok ? await r.json() : null;
+    return validateNames(json) ? json : null;
   } catch { return null; }
 }
 
 const text = (tag, cls, msg) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = msg; return n; };
 
 // api: { patch() -> Patch|null, defs() -> GT table, change(key, raw), toast(msg, isError) }
-export function initAssigns({ button, dialog, host, copyButton, closeButton, api }) {
+export function initAssigns({ button, dialog, host, copyButton, closeButton, namesButton, namesInput, api }) {
   let model = null, dispose = null, info = null, raf = 0, names = null;
 
   function diagnostics() {
@@ -35,6 +44,7 @@ export function initAssigns({ button, dialog, host, copyButton, closeButton, api
       sourceTable: info?.sourceTable ?? null,
       targetTable: info?.targetTable ?? null,
       localNamesFile: !!names,
+      namesInBrowser: (() => { try { return !!localStorage.getItem(NAMES_KEY); } catch { return false; } })(),
       allTableNames: info?.allTableNames ?? [],
       tables: info?.describeTables() ?? [],
       currentValues: values,
@@ -92,6 +102,21 @@ export function initAssigns({ button, dialog, host, copyButton, closeButton, api
     const out = JSON.stringify(diagnostics(), null, 2);
     try { await navigator.clipboard.writeText(out); api.toast('Diagnostics copied'); }
     catch { api.toast('Could not copy; open “Diagnostics” and copy the text', true); }
+  });
+
+  // "Load names…": pick the JSON once; it is kept in this browser only
+  namesButton?.addEventListener('click', () => namesInput.click());
+  namesInput?.addEventListener('change', async () => {
+    const file = namesInput.files?.[0];
+    namesInput.value = '';
+    if (!file) return;
+    try {
+      const json = JSON.parse(await file.text());
+      if (!validateNames(json)) throw new Error('not an assign names file');
+      localStorage.setItem(NAMES_KEY, JSON.stringify({ targets: json.targets }));
+      api.toast(`Loaded ${json.targets.length} target names`);
+      await open();
+    } catch (e) { api.toast(`Could not load names: ${e.message}`, true); }
   });
 
   const isOpen = () => dialog.hasAttribute('open') && model;

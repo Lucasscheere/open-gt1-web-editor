@@ -4,7 +4,7 @@ import { createRegistry } from '../app/js/assigns/registry.js';
 import { createTslAdapter, createParamAdapter } from '../app/js/assigns/adapter.js';
 import { AssignModel } from '../app/js/assigns/model.js';
 import { buildSlotView } from '../app/js/assigns/viewmodel.js';
-import { discoverAssigns } from '../app/js/assigns/discover.js';
+import { discoverAssigns, validateNames } from '../app/js/assigns/discover.js';
 
 const registry = createRegistry({ targets: [
   { id: 'dly_level', group: 'Delay', label: 'Delay: level', type: 'range', min: 0, max: 100 },
@@ -141,4 +141,7 @@ const regN = createRegistry(r2.registryInput);
 assert.equal(regN.targetById(2).label, 'OD/DS ON/OFF');
 assert.deepEqual(regN.rangeFor(2), { type: 'bool', min: 0, max: 1, labels: ['Off', 'On'] });
 assert.equal(regN.rangeFor(3).type, 'raw');                        // GAIN: limits unknown, never clamped
+assert.ok(validateNames(names));
+assert.ok(!validateNames(null) && !validateNames({}) && !validateNames({ targets: [] }));
+assert.ok(!validateNames({ targets: [{ id: '1', group: 'A', name: 'B' }] }));   // id must be a number
 console.log('All tests passed.');

@@ -42,6 +42,12 @@ const kindOf = (name) => {
   return 'button';
 };
 
+// Shape check for the user's local names file: { targets: [{ id, group, name }] }
+export function validateNames(o) {
+  return !!o && Array.isArray(o.targets) && o.targets.length > 0 && o.targets.every(
+    (t) => Number.isInteger(t.id) && typeof t.group === 'string' && typeof t.name === 'string');
+}
+
 // names: optional { targets: [{ id, group, name }] } from the user's own local file (see integration.js)
 export function discoverAssigns(GT, names = null) {
   const addr = GT?.addr ?? {};

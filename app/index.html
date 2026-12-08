@@ -89,6 +89,8 @@
     <p class="muted">Changes apply to the sound in the edit buffer, live. Use “Write…” to store them into a memory.</p>
     <div id="assignHost"></div>
     <menu>
+      <button type="button" class="btn" id="assignNames" title="Load the assign target names file (kept in this browser only)">Load names…</button>
+      <input type="file" id="assignNamesFile" accept=".json,application/json" hidden>
       <button type="button" class="btn" id="assignCopyDiag">Copy diagnostics</button>
       <button type="button" class="btn primary" id="assignClose">Close</button>
     </menu>
@@ -165,7 +167,7 @@
 
   <footer class="foot">
     Open GT-1 Web Editor is free software (AGPL-3.0), not affiliated with Roland/BOSS.
-    <a id="srcLink" href="https://github.com/Torugo/open-gt1-web-editor" target="_blank" rel="noopener">Source</a>
+    <a id="srcLink" href="https://github.com/Lucasscheere/open-gt1-web-editor" target="_blank" rel="noopener">Source</a>
     · <button type="button" class="linkbtn" id="btnReimport">Re-import Roland data</button>
   </footer>
 
